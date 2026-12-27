@@ -65,10 +65,11 @@ nav button{flex:1 1 auto;padding:0 5px;font-size:15px;white-space:nowrap}
 @media(max-width:760px){#grab,nav{touch-action:none}#grab{min-height:32px;height:32px}
  body.drag{grid-template-rows:auto minmax(0,1fr) var(--shut)}main{isolation:isolate}body.drag aside{position:fixed;left:0;right:0;bottom:0;overflow:hidden;will-change:height}body.drag aside .pane:not([hidden]){display:block;overflow:hidden}body.drag aside.snap{transition:height .22s cubic-bezier(.2,.8,.3,1)}}
 #lg u{text-decoration:none;min-width:0}@media(max-width:760px){#lg{max-width:132px;font-size:13px;gap:3px;padding:6px 10px}#lg u{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
+.ipick{display:flex;align-items:center;gap:10px}.ipick span{flex:1}.ipick svg,#lg svg{flex:none;width:22px;height:26px;fill:#000;stroke:#fff;stroke-width:1.8;overflow:visible}.ipick svg.no{fill:none;stroke:var(--line)}#lg svg{width:14px;height:17px}.det{flex:none;padding:0 12px;font-size:14px}
 #login{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:var(--base);overflow:auto}#lform{width:min(360px,100%);background:var(--card);border-radius:16px;padding:22px 20px;display:grid;gap:6px}#lform h2{margin:0 0 6px;font-size:22px}#lform label{font-size:14px;margin-top:6px}#lform button{margin-top:12px}#lmsg{margin:4px 0 0;min-height:1.4em;font-size:14px}#acct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}#imp{position:fixed;inset:auto 12px 12px;z-index:1500;max-width:420px;margin:auto;background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 4px 18px #0005}#imp p{margin:0 0 10px}</style></head><body>
 <header><h1>Paldea map</h1><p>Stakes <b id="hs">0/32</b></p><p>Coins <b id="hc">0/999</b></p></header>
 <main><div id="map" aria-label="Map of Paldea"></div>
-<div id="tools"><button id="near" class="go">Nearest not found</button><button id="add">Add a pin</button><button id="lg" aria-label="Pokémon shown on the map. Open the list." hidden></button></div>
+<div id="tools"><button id="near" class="go">Nearest not found</button><button id="add">Add a pin</button><button id="lg" aria-label="Pokémon and items shown on the map. Open the list." hidden></button></div>
 <div id="card" hidden></div><div id="toast" role="status" hidden></div></main>
 <aside id="side"><button id="grab" aria-label="Open or close the panel"></button>
 <nav role="tablist"><button data-t="layers" role="tab">Map</button><button data-t="find" role="tab">Find an item</button><button data-t="pins" role="tab">My pins</button><button data-t="mons" role="tab">Find a Pokémon</button></nav>
@@ -80,7 +81,7 @@ nav button{flex:1 1 auto;padding:0 5px;font-size:15px;white-space:nowrap}
 <p class="note" id="sync">Connecting to your saved progress…</p><div id="acct" hidden><span>Logged in as <b id="who"></b></span><button id="lout">Log out</button></div>
 <p class="note">Locations, item areas and Pokémon spawns from <a href="https://www.serebii.net/pokearth/paldea/" target="_blank" rel="noopener">Serebii.net</a>. The terrain is redrawn from the in-game map. Unofficial fan tool.</p>
 </section>
-<section class="pane" id="p-find" hidden><input id="q" type="search" placeholder="Item, TM, Pokémon or place" aria-label="Search"><div id="res"></div></section>
+<section class="pane" id="p-find" hidden><input id="q" type="search" placeholder="Item, TM, Pokémon or place" aria-label="Search"><div id="isel" role="status"></div><div id="res"></div></section>
 <section class="pane" id="p-pins" hidden><p class="note">Press “Add a pin”, then tap the map to record anything you spot.</p><label class="row"><span>Show my pins on the map</span><em id="n-pins"></em><input type="checkbox" id="l-pins" data-k="pins"></label><div id="plist"></div></section>
 <section class="pane" id="p-mons" hidden><input id="mq" type="search" placeholder="Pokémon name" aria-label="Search for a Pokémon" autocomplete="off" autocorrect="off" spellcheck="false"><div id="msel"></div><p class="note" id="mnote" role="status"></p><div id="mres"></div></section>
 </aside>
@@ -184,10 +185,10 @@ let vt;function quiet(o){Object.assign(pend.prefs??={},o);ls('pm-pend',pend);cle
 function remember(){touched=true;quiet({zones:[...zones],on:Object.keys(on).filter(k=>on[k]),hide:hide?1:0});refresh()}
 const seeView=()=>{const c=map.getCenter();return[+c.lat.toFixed(2),+c.lng.toFixed(2),map.getZoom()]};
 let mt;map.on('moveend',()=>{if(!ready)return;clearTimeout(mt);mt=setTimeout(()=>quiet({view:seeView()}),1000)});
-function restore(){if(touched)return;const g=k=>get('prefs',k),list=k=>Array.isArray(g(k))?g(k):null,now=JSON.stringify(['zones','on','hide','view','mons'].map(g));if(now===applied)return;applied=now;
- zones=new Set((list('zones')||[]).flatMap(n=>n==='Glaseado Mountain'?['Glaseado Mountain (North)','Glaseado Mountain (South)']:n==='Poco Path'?['South Province Area One']:[n]).filter(n=>ZN.includes(n)));on=list('on')?Object.fromEntries(list('on').filter(k=>LY[k]).map(k=>[k,true])):{pins:true};hide=!!g('hide');const ml=list('mons')||[];mons=Array.from({length:MX},(_,i)=>monBy.has(ml[i])&&ml.indexOf(ml[i])===i?ml[i]:'');monList();const v=g('view');if(Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))map.setView([v[0],v[1]],v[2],{animate:false})}
+function restore(){if(touched)return;const g=k=>get('prefs',k),list=k=>Array.isArray(g(k))?g(k):null,now=JSON.stringify(['zones','on','hide','view','mons','its'].map(g));if(now===applied)return;applied=now;
+ zones=new Set((list('zones')||[]).flatMap(n=>n==='Glaseado Mountain'?['Glaseado Mountain (North)','Glaseado Mountain (South)']:n==='Poco Path'?['South Province Area One']:[n]).filter(n=>ZN.includes(n)));on=list('on')?Object.fromEntries(list('on').filter(k=>LY[k]).map(k=>[k,true])):{pins:true};hide=!!g('hide');const ml=list('mons')||[];mons=Array.from({length:MX},(_,i)=>monBy.has(ml[i])&&ml.indexOf(ml[i])===i?ml[i]:'');monList();its=new Set((list('its')||[]).filter(n=>P.items.some(i=>i[0]===n)));results();const v=g('view');if(Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))map.setView([v[0],v[1]],v[2],{animate:false})}
 // called before logging out: saves the filters, the view and anything still waiting
-window.appFlush=async()=>{if(ready){clearTimeout(mt);quiet({view:seeView(),zones:[...zones],on:Object.keys(on).filter(k=>on[k]),hide:hide?1:0,mons:[...mons]})}for(const end=Date.now()+5000;Date.now()<end&&(Object.keys(pend).length||busy);){flush();await new Promise(r=>setTimeout(r,120))}};
+window.appFlush=async()=>{if(ready){clearTimeout(mt);quiet({view:seeView(),zones:[...zones],on:Object.keys(on).filter(k=>on[k]),hide:hide?1:0,mons:[...mons],its:[...its]})}for(const end=Date.now()+5000;Date.now()<end&&(Object.keys(pend).length||busy);){flush();await new Promise(r=>setTimeout(r,120))}};
 function drawDots(){shown=all().filter(m=>m.id===sel||vis(m)&&(!hide||!isDone(m))).sort((a,b)=>rk(a)-rk(b));dots.clearLayers();
  shown.forEach(m=>{const d=pool[m.id]??=new Dot([0,0],{renderer:dotR,interactive:false});d.m=m;d.setLatLng(ll(m.x,m.z));d.setRadius(size(m.k,m.id));dots.addLayer(d)})}
 map.on('zoomend',()=>shown.forEach(m=>pool[m.id].setRadius(size(m.k,m.id))));
@@ -267,7 +268,7 @@ const place=e=>{addMode(false);$('toast').hidden=true;sel=null;delete $('card').
 map.on('contextmenu',place);
 {const w=map.scrollWheelZoom,o=w._performZoom;w._performZoom=function(){const m=sel&&!draft&&byId(sel),p=m&&seen(m);if(p)this._lastMousePos=p;o.call(this)}}
 addEventListener('keydown',e=>{if(e.target.matches?.('input,textarea')||e.ctrlKey||e.metaKey)return;if(e.key==='+'||e.key==='=')zoomBy(.75);if(e.key==='-')zoomBy(-.75)});
-map.on('click',e=>{if(adding)return place(e);if(draft)return;let b=null,bd=24;shown.forEach(m=>{const p=map.latLngToContainerPoint(ll(m.x,m.z)),d=Math.hypot(p.x-e.containerPoint.x,p.y-(m.k==='pins'?size('pins')*1.4:0)-e.containerPoint.y);if(d<bd){bd=d;b=m}});const q=ballAt(e.containerPoint);if(q&&q.d<bd)return toast(q.p.n+(q.lv?', Lv. '+q.lv:'')+'. Fixed spawn: one always appears here.');tour=new Set();b?pick(b.id):(sel=null,refresh())});
+map.on('click',e=>{if(adding)return place(e);if(draft)return;let b=null,bd=24;shown.forEach(m=>{const p=map.latLngToContainerPoint(ll(m.x,m.z)),d=Math.hypot(p.x-e.containerPoint.x,p.y-(m.k==='pins'?size('pins')*1.4:0)-e.containerPoint.y);if(d<bd){bd=d;b=m}});const q=ballAt(e.containerPoint),t=ipinAt(e.containerPoint);if(t&&t.d<bd&&!(q&&q.d<t.d))return toast(vn(P.areas[t.p.a][0])+': '+t.p.ns.slice(0,6).map(vn).join(', ')+(t.p.ns.length>6?' and '+(t.p.ns.length-6)+' more':'')+'. Somewhere in this area.');if(q&&q.d<bd)return toast(q.p.n+(q.lv?', Lv. '+q.lv:'')+'. Fixed spawn: one always appears here.');tour=new Set();b?pick(b.id):(sel=null,refresh())});
 addEventListener('keydown',e=>{if(e.key==='Escape'){if(adding)addMode(false);draft=null;sel=null;refresh()}});
 // ---- side panel ----
 const ico=k=>{const l=LY[k],s={stake:'M12 22 5.500 8 9 2h6l3.500 6z',gem:'M12 2l9 5v10l-9 5-9-5V7z',box:'M4 4h16v16H4z',dot:'M12 3a9 9 0 1 0 .01 0z',pin:'M12 22 6 13a7 7 0 1 1 12 0z'}[l[2]];return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s}" fill="${l[1]}"/>${l[3]?`<text x="12" y="16.500" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${l[3]}</text>`:''}</svg>`};
@@ -307,19 +308,34 @@ document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)retur
 let item=null;const ik=(n,a)=>n+'|'+a;
 // found in one version only; the label is for display, saved ticks still use the plain name
 const VER={"Auspicious Armor":"Scarlet","Scarlet Book":"Scarlet","Koraidon's Poke Ball":"Scarlet","Malicious Armor":"Violet","Violet Book":"Violet","Miraidon's Poke Ball":"Violet","Uva Academy":"Violet"},vn=n=>VER[n]?n+' ('+VER[n]+')':n;
-function results(){const q=$('q').value.trim().toLowerCase(),R=$('res');
- if(item!==null){const[n,as]=P.items[item];R.innerHTML=`<div class="chips"><button data-back>Back to results</button></div><h2>${esc(vn(n))}</h2><p class="note">${VER[n]==='Scarlet'?'You can only pick this up in Pokémon Scarlet. ':''}Areas where it can be found, bought or received. Open the source for the exact spot, then add a pin here to record it.</p>`+as.map(a=>{const A=P.areas[a];return `<div class="row"><input type="checkbox" data-i="${esc(ik(n,A[0]))}" aria-label="Got it in ${esc(A[0])}" ${get('items',ik(n,A[0]))?'checked':''}><span data-area="${a}">${esc(vn(A[0]))}</span><a href="https://www.serebii.net${esc(A[3])}" target="_blank" rel="noopener">Exact spot</a></div>`}).join('');return}
- if(q.length<2){R.innerHTML=`<p class="note">Search ${P.items.length} items and TMs by area, plus Tera Pokémon, gyms, legendaries and towns.</p><div class="chips">${['Rare Candy','Ability Capsule','Bottle Cap','Thunder Stone','Leftovers'].filter(n=>P.items.some(i=>i[0]===n)).map(n=>`<button data-q="${n}">${n}</button>`).join('')}</div>`;return}
+const irow=i=>{const[n,a]=P.items[i],y=its.has(n);return `<div class="mrow"><button class="ipick" data-pin="${i}" aria-pressed="${y}"><svg class="${y?'':'no'}" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22 5.500 8 9 2h6l3.500 6z"/></svg><span>${esc(vn(n))}<small>${a.length+(a.length>1?' areas':' area')}</small></span></button><button class="det" data-item="${i}" aria-label="Details for ${esc(vn(n))}">Details</button></div>`};
+function results(){const q=$('q').value.trim().toLowerCase(),R=$('res'),ch=chosen();
+ $('isel').innerHTML=ch.length?`<p class="note">${ch.length===1?'1 item':ch.length+' items'} pinned in black, one pin for each area that has ${ch.length===1?'it':'any of them'}. Pins mark the area, not the exact spot.</p><div class="chips"><button data-iall>Show on map</button><button data-iclear>Clear all</button></div>`:'';
+ if(item!==null){const[n,as]=P.items[item];R.innerHTML=`<div class="chips"><button data-back>Back to results</button><button data-pin="${item}">${its.has(n)?'Remove black pins':'Show black pins'}</button></div><h2>${esc(vn(n))}</h2><p class="note">${VER[n]==='Scarlet'?'You can only pick this up in Pokémon Scarlet. ':''}Areas where it can be found, bought or received. Open the source for the exact spot, then add a pin here to record it.</p>`+as.map(a=>{const A=P.areas[a];return `<div class="row"><input type="checkbox" data-i="${esc(ik(n,A[0]))}" aria-label="Got it in ${esc(A[0])}" ${get('items',ik(n,A[0]))?'checked':''}><span data-area="${a}">${esc(vn(A[0]))}</span><a href="https://www.serebii.net${esc(A[3])}" target="_blank" rel="noopener">Exact spot</a></div>`}).join('');return}
+ if(q.length<2){R.innerHTML=ch.map(irow).join('')+`<p class="note">Tap an item to pin every area that has it. Pick as many as you like. Search ${P.items.length} items and TMs by area, plus Tera Pokémon, gyms, legendaries and towns.</p><div class="chips">${['Rare Candy','Ability Capsule','Bottle Cap','Thunder Stone','Leftovers'].filter(n=>P.items.some(i=>i[0]===n)).map(n=>`<button data-q="${n}">${n}</button>`).join('')}</div>`;return}
  const rank=n=>n.toLowerCase().startsWith(q)?0:1,h=[];
- P.items.forEach(([n,a],i)=>vn(n).toLowerCase().includes(q)&&h.push([rank(n),vn(n),a.length+(a.length>1?' areas':' area'),`data-item="${i}"`]));
+ P.items.forEach(([n,a],i)=>vn(n).toLowerCase().includes(q)&&h.push([rank(n),vn(n),a.length+(a.length>1?' areas':' area'),i]));
  P.areas.forEach(([n],i)=>vn(n).toLowerCase().includes(q)&&h.push([rank(n),vn(n),'Place',`data-area="${i}"`]));
  all().forEach(m=>!['coin','raid','pc','fly','chest'].includes(m.k)&&(m.n+' '+m.d).toLowerCase().includes(q)&&h.push([rank(m.n),m.n,(m.d?m.d+'. ':'')+where(m)+(isDone(m)?'. Found':''),`data-m="${esc(m.id)}"`]));
- h.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]));R.innerHTML=h.slice(0,60).map(r=>`<button class="hit" ${r[3]}>${esc(r[1])}<small>${esc(r[2])}</small></button>`).join('')||'<p class="note">Nothing matches that. Try a shorter word.</p>'}
+ h.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]));R.innerHTML=h.slice(0,60).map(r=>typeof r[3]==='number'?irow(r[3]):`<button class="hit" ${r[3]}>${esc(r[1])}<small>${esc(r[2])}</small></button>`).join('')||'<p class="note">Nothing matches that. Try a shorter word.</p>'}
 $('q').oninput=()=>{item=null;results()};
-function ring(i){const a=P.areas[i];mark?.remove();mark=L.circle(ll(a[1],a[2]),{radius:28,color:'#C62828',weight:3,fillOpacity:.08,interactive:false,renderer:dotR}).addTo(map);if(innerWidth<=760)open(false);map.setView(ll(a[1],a[2]),2)}
-$('res').addEventListener('click',e=>{const t=e.target.closest('[data-item],[data-area],[data-m],[data-q],[data-back]');if(!t)return;const d=t.dataset;if(d.item){item=+d.item;results()}else if(d.area)ring(+d.area);else if(d.m)pick(d.m,true);else if(d.q){$('q').value=d.q;results()}else{item=null;results()}});
-$('res').addEventListener('change',e=>{if(e.target.dataset.i)save('items',{[e.target.dataset.i]:e.target.checked?1:0})});
+function ring(i){const a=[0,...ispot(i)];mark?.remove();mark=L.circle(ll(a[1],a[2]),{radius:28,color:'#C62828',weight:3,fillOpacity:.08,interactive:false,renderer:dotR}).addTo(map);if(innerWidth<=760)open(false);map.setView(ll(a[1],a[2]),2)}
+$('res').addEventListener('click',e=>{const t=e.target.closest('[data-pin],[data-item],[data-area],[data-m],[data-q],[data-back]');if(!t)return;const d=t.dataset;if(d.pin){const n=P.items[d.pin][0];setItem(n,!its.has(n))}else if(d.item){item=+d.item;results()}else if(d.area)ring(+d.area);else if(d.m)pick(d.m,true);else if(d.q){$('q').value=d.q;results()}else{item=null;results()}});
+$('res').addEventListener('change',e=>{if(e.target.dataset.i){save('items',{[e.target.dataset.i]:e.target.checked?1:0});drawItems()}});
 $('plist').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)pick(b.dataset.m,true)});
+// ---- chosen items: a black stake in every area that has one. Any number can be chosen ----
+// The source lists items by area only, so a pin marks the area and not the exact spot.
+let its=new Set();const AT={'East Province Area One':[3240,3200]},ispot=a=>AT[P.areas[a][0]]||[P.areas[a][1],P.areas[a][2]],chosen=()=>P.items.map((t,i)=>i).filter(i=>its.has(P.items[i][0]));
+const ipins=()=>{const m=new Map();chosen().forEach(i=>P.items[i][1].forEach(a=>{if(!m.has(a))m.set(a,[]);m.get(a).push(P.items[i][0])}));return[...m].map(([a,ns])=>({a,ns,at:ispot(a),done:ns.every(n=>get('items',ik(n,P.areas[a][0])))})).filter(p=>!(hide&&p.done)).sort((p,q)=>p.at[1]-q.at[1])};
+const isize=()=>Math.max(9,size('purple')*1.2);
+map.createPane('ipins').style.zIndex=420;map.getPane('ipins').style.pointerEvents='none';const itR=L.canvas({pane:'ipins',padding:.3});
+const Ipins=L.Rectangle.extend({_updatePath(){const R=this._renderer;if(!R._drawing)return;const r=isize();ipins().forEach(p=>{const t=map.latLngToLayerPoint(ll(...p.at));draw(R._ctx,'stake',t.x,t.y-r*1.5,r,'#000000','',p.done)})}});
+let itL=null;function drawItems(){if(!its.size){itL?.remove();return}if(!itL)itL=new Ipins([[-1500,-1000],[1000,1500]],{renderer:itR,interactive:false});map.hasLayer(itL)?itL.redraw():itL.addTo(map)}
+const ipinAt=q=>{const r=isize();let b=null,bd=24;ipins().forEach(p=>{const t=map.latLngToContainerPoint(ll(...p.at)),d=Math.hypot(t.x-q.x,t.y-r*1.5-q.y);if(d<bd){bd=d;b={d,p}}});return b};
+function lookItems(ids){const b=L.latLngBounds([]);ids.forEach(i=>P.items[i][1].forEach(a=>b.extend(ll(...ispot(a)))));if(b.isValid()){draft=null;sel=null;settle();map.fitBounds(b.pad(.12),{maxZoom:2,animate:!calm()})}}
+function setItem(n,v){v?its.add(n):its.delete(n);if(v)lookItems(chosen());keepItems()}
+function keepItems(){touched=true;quiet({its:[...its]});refresh();results()}
+$('isel').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;if('iall'in d){if(innerWidth<=760)open(false);lookItems(chosen());refresh()}else{its.clear();keepItems()}});
 // ---- Pokémon: where up to five of them spawn, each in its own colour ----
 // The game data is a grid of 250-unit squares, so a region is every square whose spawn list includes that Pokémon.
 const MC=[['#FF2E93','Pink'],['#FFE01A','Yellow'],['#1F8BFF','Blue'],['#FF6B00','Orange'],['#7A22E0','Purple']],MX=MC.length,GN=20,GS=250;
@@ -353,10 +369,10 @@ function monList(){const ps=picked(),q=plain($('mq').value.trim());
 $('mq').oninput=monList;
 $('mres').addEventListener('click',e=>{const n=e.target.closest('[data-mon]')?.dataset.mon;if(n)setMon(n,!mons.includes(n))});
 $('msel').addEventListener('click',e=>{const t=e.target.closest('button'),d=t?.dataset;if(!d)return;if(d.off)setMon(d.off,false);else if(d.see){lookMons([MON[monBy.get(d.see)]]);refresh()}else if('clear'in d){mons=Array(MX).fill('');touched=true;quiet({mons:[...mons]});refresh();monList()}});
-$('lg').onclick=()=>{setTab('mons');open(true);$('p-mons').scrollTop=0};
-function legend(){const ps=picked();$('lg').hidden=!ps.length;$('lg').innerHTML=ps.map(m=>`<span><i class="sw" style="background:${MC[m.i][0]}"></i><u>${esc(m.n)}</u></span>`).join('')}
+$('lg').onclick=e=>{const t=e.target.closest('[data-it]')||!picked().length?'find':'mons';setTab(t);open(true);$('p-'+t).scrollTop=0};
+function legend(){const ps=picked(),ch=chosen();$('lg').hidden=!ps.length&&!ch.length;$('lg').innerHTML=ps.map(m=>`<span><i class="sw" style="background:${MC[m.i][0]}"></i><u>${esc(m.n)}</u></span>`).join('')+(ch.length?`<span data-it><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22 5.500 8 9 2h6l3.500 6z"/></svg><u>${ch.length>1?ch.length+' items':esc(vn(P.items[ch[0]][0]))}</u></span>`:'')}
 // ---- refresh everything that shows saved state ----
-function refresh(){edges();shadeAreas();drawMons();legend();drawDots();card();const n={},t={},f={},ps=pins();
+function refresh(){edges();shadeAreas();drawMons();drawItems();legend();drawDots();card();const n={},t={},f={},ps=pins();
  Object.values(mk).forEach(m=>{const d=isDone(m);if(d)n[m.k]=(n[m.k]||0)+1;if(!zones.size||inZ(m)){t[m.k]=(t[m.k]||0)+1;if(d)f[m.k]=(f[m.k]||0)+1}});t.pins=ps.length;f.pins=ps.filter(p=>p.done).length;
  for(const k in LY){const e=$('n-'+k);e.textContent=(f[k]||0)+'/'+(t[k]||0);e.className=t[k]&&f[k]===t[k]?'done':'';$('l-'+k).checked=!!on[k]}
  const tick=(e,c,a)=>{e.checked=a&&c===a;e.indeterminate=c>0&&c<a},sum=(id,c,w)=>{const e=$('s-'+id);e.textContent=c?c+w:'';e.className=c?'some':''};
