@@ -281,12 +281,14 @@ function setTab(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.se
 document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;const was=tab===t&&$('side').classList.contains('open');setTab(t);open(innerWidth>760||!was)};
 // ---- search ----
 let item=null;const ik=(n,a)=>n+'|'+a;
+// found in one version only; the label is for display, saved ticks still use the plain name
+const VER={"Auspicious Armor":"Scarlet","Scarlet Book":"Scarlet","Koraidon's Poke Ball":"Scarlet","Malicious Armor":"Violet","Violet Book":"Violet","Miraidon's Poke Ball":"Violet","Uva Academy":"Violet"},vn=n=>VER[n]?n+' ('+VER[n]+')':n;
 function results(){const q=$('q').value.trim().toLowerCase(),R=$('res');
- if(item!==null){const[n,as]=P.items[item];R.innerHTML=`<div class="chips"><button data-back>Back to results</button></div><h2>${esc(n)}</h2><p class="note">Areas where it can be found, bought or received. Open the source for the exact spot, then add a pin here to record it.</p>`+as.map(a=>{const A=P.areas[a];return `<div class="row"><input type="checkbox" data-i="${esc(ik(n,A[0]))}" aria-label="Got it in ${esc(A[0])}" ${get('items',ik(n,A[0]))?'checked':''}><span data-area="${a}">${esc(A[0])}</span><a href="https://www.serebii.net${esc(A[3])}" target="_blank" rel="noopener">Exact spot</a></div>`}).join('');return}
+ if(item!==null){const[n,as]=P.items[item];R.innerHTML=`<div class="chips"><button data-back>Back to results</button></div><h2>${esc(vn(n))}</h2><p class="note">${VER[n]==='Scarlet'?'You can only pick this up in Pokémon Scarlet. ':''}Areas where it can be found, bought or received. Open the source for the exact spot, then add a pin here to record it.</p>`+as.map(a=>{const A=P.areas[a];return `<div class="row"><input type="checkbox" data-i="${esc(ik(n,A[0]))}" aria-label="Got it in ${esc(A[0])}" ${get('items',ik(n,A[0]))?'checked':''}><span data-area="${a}">${esc(vn(A[0]))}</span><a href="https://www.serebii.net${esc(A[3])}" target="_blank" rel="noopener">Exact spot</a></div>`}).join('');return}
  if(q.length<2){R.innerHTML=`<p class="note">Search ${P.items.length} items and TMs by area, plus Tera Pokémon, gyms, legendaries and towns.</p><div class="chips">${['Rare Candy','Ability Capsule','Bottle Cap','Thunder Stone','Leftovers'].filter(n=>P.items.some(i=>i[0]===n)).map(n=>`<button data-q="${n}">${n}</button>`).join('')}</div>`;return}
  const rank=n=>n.toLowerCase().startsWith(q)?0:1,h=[];
- P.items.forEach(([n,a],i)=>n.toLowerCase().includes(q)&&h.push([rank(n),n,a.length+(a.length>1?' areas':' area'),`data-item="${i}"`]));
- P.areas.forEach(([n],i)=>n.toLowerCase().includes(q)&&h.push([rank(n),n,'Place',`data-area="${i}"`]));
+ P.items.forEach(([n,a],i)=>vn(n).toLowerCase().includes(q)&&h.push([rank(n),vn(n),a.length+(a.length>1?' areas':' area'),`data-item="${i}"`]));
+ P.areas.forEach(([n],i)=>vn(n).toLowerCase().includes(q)&&h.push([rank(n),vn(n),'Place',`data-area="${i}"`]));
  all().forEach(m=>!['coin','raid','pc','fly','chest'].includes(m.k)&&(m.n+' '+m.d).toLowerCase().includes(q)&&h.push([rank(m.n),m.n,(m.d?m.d+'. ':'')+where(m)+(isDone(m)?'. Found':''),`data-m="${esc(m.id)}"`]));
  h.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]));R.innerHTML=h.slice(0,60).map(r=>`<button class="hit" ${r[3]}>${esc(r[1])}<small>${esc(r[2])}</small></button>`).join('')||'<p class="note">Nothing matches that. Try a shorter word.</p>'}
 $('q').oninput=()=>{item=null;results()};
