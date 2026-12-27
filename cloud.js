@@ -18,7 +18,8 @@ async function main(){
   $('lgo').disabled=true;say('Logging in…');
   try{await U.signInWithEmailAndPassword(auth,n+DOMAIN,$('lp').value);say('')}
   catch(x){$('lgo').disabled=false;const c=x.code||'';say(/invalid|not-found|wrong|missing-password/.test(c)?'That username or password is not right.':/too-many/.test(c)?'Too many tries. Wait a few minutes, then try again.':/network/.test(c)?'No connection. Check your internet and try again.':'Could not log in ('+(c||x.message)+').')}};
- $('lout').onclick=async()=>{const p=read('pm-pend')||{};if(Object.keys(p).length&&!$('lout').dataset.sure){$('lout').dataset.sure=1;$('lout').textContent='Log out and lose unsaved changes';return}
+ $('lout').onclick=async()=>{const b=$('lout');if(!b.dataset.sure){b.disabled=true;b.textContent='Saving…';await window.appFlush?.();b.disabled=false;
+   if(Object.keys(read('pm-pend')||{}).length){b.dataset.sure=1;b.textContent='Log out and lose unsaved changes';return}}
   await U.signOut(auth);wipe();location.reload()};
 }
 // the small set of database calls the map makes
