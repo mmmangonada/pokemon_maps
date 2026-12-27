@@ -4,13 +4,13 @@
 <meta name="description" content="A map of Paldea for tracking collectibles in Pokémon Violet."><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Paldea map"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Questrial&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Open+Sans:wdth,wght@80,400;80,700&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#FDF7ED,#0b2f2d);--card:light-dark(#fff,#123f3c);--ink:light-dark(#0c3b38,#FCF0DC);--dim:light-dark(#5c5c5c,#b9cbc4);--line:light-dark(#e8dcc6,#22544f);--base:#00635D;--cream:#F9E0B9;--hit:light-dark(#00635D,#44d8cf);--hitink:light-dark(#fff,#07302d);--sea:#62B4B8}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow:hidden}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 "Century Gothic",Questrial,"Avenir Next",sans-serif;display:grid;grid-template:auto minmax(0,1fr)/360px minmax(0,1fr)}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Open Sans","Avenir Next Condensed","Arial Narrow",sans-serif;font-stretch:80%;display:grid;grid-template:auto minmax(0,1fr)/360px minmax(0,1fr)}
 header{grid-column:1/-1;background:var(--base);color:var(--cream);display:flex;align-items:center;gap:6px 18px;padding:calc(8px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
 h1{font-size:20px;line-height:1.1;margin:0;flex:1}header p{margin:0;font-size:14px;white-space:nowrap}header b{font-size:20px}
 button,input,select{font:inherit;color:inherit}
@@ -149,7 +149,7 @@ let veil=null,veiled='';const shadeAreas=()=>{const k=[...zones].sort().join('|'
 // smaller names wait until you are one press of + closer than the whole-map view
 // names never pile up: larger names get their place first, the rest appear as soon as there is room
 const tidy=()=>{const put=[];[...document.querySelectorAll('#map .lb')].map(e=>({e,t:e.firstElementChild})).filter(o=>{o.e.classList.remove('shut');return o.t.offsetWidth}).sort((a,b)=>(b.t.tagName==='B')-(a.t.tagName==='B')).map(o=>[o,o.t.getBoundingClientRect()]).forEach(([o,r])=>{const g=o.t.tagName==='B'?-3:2;if(put.some(q=>r.left-g<q.right&&r.right+g>q.left&&r.top-g<q.bottom&&r.bottom+g>q.top))o.e.classList.add('shut');else put.push(r)})};
-const HOME=[[-497,8],[-56,494]],zc=()=>$('map').classList.toggle('far',map.getZoom()<Math.min(homeZ,map.getBoundsZoom(HOME,false,L.point(8,8)))+.74);let homeZ=99;let ty;map.on('zoomend resize',()=>{clearTimeout(ty);ty=setTimeout(tidy,30)});document.fonts?.ready.then(()=>setTimeout(tidy,60));map.on('zoomend resize',zc);
+const HOME=[[-497,8],[-56,494]],zc=()=>$('map').classList.toggle('far',map.getZoom()<Math.min(homeZ,map.getBoundsZoom(HOME,false,L.point(8,8)))+.74);let homeZ=99;let ty;map.on('zoomend resize',()=>{clearTimeout(ty);ty=setTimeout(tidy,30)});document.fonts?.ready.then(()=>setTimeout(tidy,60));document.fonts?.addEventListener?.('loadingdone',()=>setTimeout(tidy,60));map.on('zoomend resize',zc);
 const FADE=.65; // how solid a found icon looks: 1 is full, 0 is invisible
 const BRIGHT=.8; // how bright a found icon's colors are: 1 is normal, 0 is black
 const shade=h=>'rgb('+(h.length<7?h.replace(/[^#]/g,'$&$&'):h).match(/[^#]{2}/g).map(v=>Math.round(parseInt(v,16)*BRIGHT))+')';
@@ -161,7 +161,7 @@ function draw(c,s,x,y,r,col,ch,dim,sel){const white=dim?shade('#fff'):'#fff';c.s
  else c.arc(x,y,r,0,7);
  c.fillStyle=dim?shade(col):col;c.fill();c.lineWidth=sel?4:1.5;c.strokeStyle=sel?'#0c3b38':white;c.stroke();if(sel){c.lineWidth=1.5;c.strokeStyle=white;c.stroke()}
  const cy=s==='pin'?y-r*1.7:y;
- if(ch&&r>5.5){c.fillStyle=white;c.font='bold '+Math.round(r*1.3)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ch,x,cy+.5)}c.restore()}
+ if(ch&&r>5.5){c.fillStyle=white;c.font='bold '+Math.round(r*1.3)+'px "Open Sans",sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ch,x,cy+.5)}c.restore()}
 const Dot=L.CircleMarker.extend({_updatePath(){const R=this._renderer;if(!R._drawing||this._empty())return;const m=this.m,l=LY[m.k];draw(R._ctx,l[2],this._point.x,this._point.y,this._radius,l[1],l[3],isDone(m),sel===m.id)}});
 // what the map shows: chosen areas and chosen kinds. Both start empty; your own choices are saved to your account.
 let on={pins:true},zones=new Set(),hide=false,touched=false,applied=null,sel=null,adding=false,draft=null,shown=[],tab='layers',mark=null;
