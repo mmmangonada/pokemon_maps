@@ -130,7 +130,8 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
 const TOWN=/^(Alfornada|Artazon|Zapapico|Cabo Poco|Los Platos|Medali|Cascarrafa|Levincia|Mesagoza|Montenevera|Cortondo|Porto Marinada|Area Zero|Casseroya Lake|Glaseado Mountain|Asado Desert)$/;
 P.areas.forEach(([n,x,z])=>{if(/Base|Academy|Lab|Cavern|Grotto/.test(n))return;L.marker(ll(x,z),{interactive:false,keyboard:false,icon:L.divIcon({className:'lb',iconSize:[0,0],html:TOWN.test(n)?`<b>${esc(n)}</b>`:`<i>${esc(n)}</i>`})}).addTo(map)});
 const zc=()=>{const z=map.getZoom();$('map').classList.toggle('far',z<1.25);$('map').classList.toggle('vfar',z<-.9)};map.on('zoomend',zc);
-function draw(c,s,x,y,r,col,ch,dim,sel){c.save();c.globalAlpha=dim?.38:1;c.beginPath();
+const FADE=.75; // how solid a found icon looks: 1 is full, 0 is invisible
+function draw(c,s,x,y,r,col,ch,dim,sel){c.save();c.globalAlpha=dim?FADE:1;c.beginPath();
  if(s==='stake'){c.moveTo(x,y+r*1.5);c.lineTo(x-r*.8,y-r*.7);c.lineTo(x-r*.35,y-r*1.4);c.lineTo(x+r*.35,y-r*1.4);c.lineTo(x+r*.8,y-r*.7);c.closePath()}
  else if(s==='gem'){for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;c.lineTo(x+r*1.15*Math.cos(a),y+r*1.15*Math.sin(a))}c.closePath()}
  else if(s==='box')c.rect(x-r,y-r,2*r,2*r);
@@ -138,7 +139,7 @@ function draw(c,s,x,y,r,col,ch,dim,sel){c.save();c.globalAlpha=dim?.38:1;c.begin
  else c.arc(x,y,r,0,7);
  c.fillStyle=col;c.fill();c.lineWidth=sel?4:1.5;c.strokeStyle=sel?'#0c3b38':'#fff';c.stroke();if(sel){c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke()}
  const cy=s==='pin'?y-r*1.7:y;
- if(dim){c.globalAlpha=1;c.lineWidth=2.5;c.strokeStyle='#00635D';c.beginPath();c.moveTo(x-r*.6,cy);c.lineTo(x-r*.1,cy+r*.5);c.lineTo(x+r*.7,cy-r*.6);c.stroke()}
+ if(dim){c.globalAlpha=.85;c.lineWidth=Math.max(2.5,r*.32);c.lineCap=c.lineJoin='round';c.strokeStyle='#fff';c.beginPath();c.moveTo(x-r*.6,cy);c.lineTo(x-r*.1,cy+r*.5);c.lineTo(x+r*.7,cy-r*.6);c.stroke()}
  else if(ch&&r>5.5){c.fillStyle='#fff';c.font='bold '+Math.round(r*1.3)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ch,x,cy+.5)}c.restore()}
 const Dot=L.CircleMarker.extend({_updatePath(){const R=this._renderer;if(!R._drawing||this._empty())return;const m=this.m,l=LY[m.k];draw(R._ctx,l[2],this._point.x,this._point.y,this._radius,l[1],l[3],isDone(m),sel===m.id)}});
 let on=Object.assign(Object.fromEntries(Object.entries(LY).map(([k,l])=>[k,!!l[5]])),ls('pm-on')||{}),hide=!!ls('pm-hide'),sel=null,adding=false,draft=null,shown=[],tab='layers',mark=null;
