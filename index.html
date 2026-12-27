@@ -62,6 +62,8 @@ nav button{flex:1 1 auto;padding:0 5px;font-size:15px;white-space:nowrap}
 .sw{flex:none;width:20px;height:20px;border-radius:5px;border:2px solid #fff;box-shadow:0 0 0 1px #0c3b38}.sw.no{background:none;border-color:var(--line);box-shadow:none}
 .mhit{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 2px}.mhit span:last-child{flex:1}.mhit small{display:block}
 #lg{background:var(--card)!important;border-radius:10px;padding:8px 12px;display:grid;gap:5px;text-align:left;font-size:14px;line-height:1.2;max-width:190px;min-height:0}#lg span{display:flex;align-items:center;gap:8px}#lg .sw{width:14px;height:14px;border-radius:4px;border-width:1px}
+@media(max-width:760px){#grab,nav{touch-action:none}#grab{min-height:32px;height:32px}
+ body.drag{grid-template-rows:auto minmax(0,1fr) var(--shut)}main{isolation:isolate}body.drag aside{position:fixed;left:0;right:0;bottom:0;overflow:hidden;will-change:height}body.drag aside .pane:not([hidden]){display:block;overflow:hidden}body.drag aside.snap{transition:height .22s cubic-bezier(.2,.8,.3,1)}}
 #login{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:var(--base);overflow:auto}#lform{width:min(360px,100%);background:var(--card);border-radius:16px;padding:22px 20px;display:grid;gap:6px}#lform h2{margin:0 0 6px;font-size:22px}#lform label{font-size:14px;margin-top:6px}#lform button{margin-top:12px}#lmsg{margin:4px 0 0;min-height:1.4em;font-size:14px}#acct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}#imp{position:fixed;inset:auto 12px 12px;z-index:1500;max-width:420px;margin:auto;background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 4px 18px #0005}#imp p{margin:0 0 10px}</style></head><body>
 <header><h1>Paldea map</h1><p>Stakes <b id="hs">0/32</b></p><p>Coins <b id="hc">0/999</b></p></header>
 <main><div id="map" aria-label="Map of Paldea"></div>
@@ -283,7 +285,21 @@ $('cn').onchange=e=>{const n=parseInt(e.target.value.replace(/\D/g,''),10);if(!i
 $('again').onclick=()=>{const ids=P.markers.filter(m=>m[1]==='coin'&&get('coin',m[0])).map(m=>m[0]);if(!ids.length)return toast('No roaming spots are ticked yet.');const s=spotSum('coin'),a=get('settings','coinAdj')||0;
  save('settings',{coinAdj:a+s});save('coin',Object.fromEntries(ids.map(i=>[i,0])));toast(ids.length+' roaming spots unticked',()=>{save('settings',{coinAdj:(get('settings','coinAdj')||0)-s});save('coin',Object.fromEntries(ids.map(i=>[i,1])))})};
 function open(v){$('side').classList.toggle('open',v);setTimeout(()=>map.invalidateSize({pan:false}),0)}
-$('grab').onclick=()=>open(!$('side').classList.contains('open'));
+$('grab').onclick=()=>{sheet?.end?.();const v=!$('side').classList.contains('open');if(innerWidth>760||calm())return open(v);if(!sheet)lift();drop2(v)};
+// ---- phone menu: follows your finger, then settles open or closed ----
+let sheet=null;
+function lift(){const e=$('side'),was=e.classList.contains('open'),h=e.offsetHeight;e.classList.add('open');const full=e.offsetHeight;e.classList.remove('open');const shut=e.offsetHeight;e.classList.toggle('open',was);
+ sheet={was,h,full,shut};document.body.style.setProperty('--shut',shut+'px');document.body.classList.add('drag');e.style.height=h+'px';map.invalidateSize({pan:false})}
+function drop2(v){const e=$('side'),S=sheet;if(!S||S.end)return;S.end=()=>{if(sheet!==S)return;clearTimeout(S.t);e.removeEventListener('transitionend',S.end);sheet=null;e.classList.remove('snap');e.style.height='';document.body.classList.remove('drag');open(v);fit()};
+ const to=v?S.full:S.shut;if(calm()||Math.abs(e.offsetHeight-to)<2)return S.end();e.offsetHeight;e.classList.add('snap');e.style.height=to+'px';e.addEventListener('transitionend',S.end);S.t=setTimeout(S.end,320)}
+{const e=$('side');let d=null;
+ e.addEventListener('touchstart',v=>{d=null;if(innerWidth>760||v.touches.length>1)return;const t=v.touches[0],p=v.target.closest('.pane');if(v.target.closest('input:not([type=checkbox])'))return;d={x:t.clientX,y:t.clientY,p,log:[[v.timeStamp,t.clientY]]}},{passive:true});
+ e.addEventListener('touchmove',v=>{if(!d)return;const t=v.touches[0],dy=t.clientY-d.y,dx=t.clientX-d.x;
+  if(!d.on){if(!dx&&!dy)return;if(d.p&&(d.p.scrollTop>0||dy<=0||Math.abs(dx)>dy)){d=null;return}if(d.p)v.preventDefault();if(Math.abs(dy)<5)return;if(Math.abs(dx)>Math.abs(dy)*1.5){d=null;return}sheet?.end?.();lift();d.on=true;d.h=sheet.h;d.y=t.clientY}
+  if(v.cancelable)v.preventDefault();d.log.push([v.timeStamp,t.clientY]);if(d.log.length>6)d.log.shift();const h=d.h-(t.clientY-d.y);e.style.height=Math.max(sheet.shut,h>sheet.full?sheet.full+(h-sheet.full)*.15:h)+'px'},{passive:false});
+ const end=v=>{const o=d;d=null;if(!o?.on||!sheet)return;const[a,b]=[o.log[0],o.log.at(-1)],sp=v.timeStamp-b[0]>90?0:(b[1]-a[1])/Math.max(1,b[0]-a[0]);
+  drop2(Math.abs(sp)>.3?sp<0:e.offsetHeight>(sheet.full+sheet.shut)/2)};
+ e.addEventListener('touchend',end);e.addEventListener('touchcancel',end)}
 function setTab(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));for(const k of['layers','find','pins','mons'])$('p-'+k).hidden=k!==t}
 document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;const was=tab===t&&$('side').classList.contains('open');setTab(t);open(innerWidth>760||!was)};
 // ---- search ----
