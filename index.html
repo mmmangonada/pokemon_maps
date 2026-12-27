@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Paldea collection map</title>
+<meta name="description" content="A map of Paldea for tracking collectibles in Pokémon Violet."><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Paldea map"><link rel="apple-touch-icon" href="icon.png"><link rel="icon" href="icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Questrial&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#FDF7ED,#0b2f2d);--card:light-dark(#fff,#123f3c);--ink:light-dark(#0c3b38,#FCF0DC);--dim:light-dark(#5c5c5c,#b9cbc4);--line:light-dark(#e8dcc6,#22544f);--base:#00635D;--cream:#F9E0B9;--hit:light-dark(#00635D,#44d8cf);--hitink:light-dark(#fff,#07302d);--sea:#62B4B8}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Century Gothic",Questrial,"Avenir Next",sans-serif;display:grid;grid-template:auto minmax(0,1fr)/360px minmax(0,1fr)}
+header{grid-column:1/-1;background:var(--base);color:var(--cream);display:flex;align-items:center;gap:6px 18px;padding:calc(8px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 8px max(16px,env(safe-area-inset-left,0px))}
+h1{font-size:20px;line-height:1.1;margin:0;flex:1}header p{margin:0;font-size:14px;white-space:nowrap}header b{font-size:20px}
+button,input,select{font:inherit;color:inherit}
+button{min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;cursor:pointer}
+button.go{background:var(--hit);color:var(--hitink);border-color:transparent;font-weight:700}
+:focus-visible{outline:3px solid #EFB251;outline-offset:1px}
+input:not([type=checkbox]){width:100%;min-height:44px;font-size:16px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 12px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--hit);flex:none;margin:0}
+aside{grid-column:1;grid-row:2;display:flex;flex-direction:column;background:var(--bg);border-right:1px solid var(--line);z-index:2}
+#grab{display:none}
+nav{display:flex;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}nav button{flex:1;padding:0 6px}nav button[aria-selected=true]{background:var(--base);color:var(--cream);font-weight:700}
+.pane{flex:1;overflow-y:auto;overscroll-behavior:contain;padding:12px 14px calc(20px + env(safe-area-inset-bottom,0px))}
+h2{font-size:16px;margin:18px 0 4px}h2:first-child{margin-top:0}
+.row{display:flex;align-items:center;gap:10px;min-height:44px;border-bottom:1px solid var(--line);cursor:pointer}.row span{flex:1}.row em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--dim)}.row em.done{color:var(--hit);font-weight:700}
+.row svg{width:24px;height:24px;flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.chips button{flex:1 1 auto;font-size:15px}
+.coins{display:grid;grid-template-columns:44px 1fr 44px;gap:8px;margin:6px 0}.coins input{text-align:center;font-size:20px;font-weight:700}.coins button{padding:0;font-size:22px}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:#EFB251;width:0}
+small,.note{font-size:14px;color:var(--dim)}.note{margin:6px 0}
+.hit{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none;padding:8px 2px}.hit small{display:block}
+a{color:var(--hit)}
+main{grid-column:2;grid-row:2;position:relative;overflow:hidden}#map{position:absolute;inset:0;background:var(--sea);font:inherit}
+.leaflet-container a.leaflet-control-zoom-in,.leaflet-container a.leaflet-control-zoom-out{width:44px;height:44px;line-height:44px;background:var(--card);color:var(--ink);border-color:var(--line)}
+.leaflet-control-attribution{background:var(--card)!important;color:var(--dim);font-size:13px}
+.adding #map{cursor:crosshair}
+.lb{white-space:nowrap;font-size:14px;color:light-dark(#0c3b38,#fff);text-shadow:0 0 3px light-dark(#fff,#062a28),0 0 3px light-dark(#fff,#062a28),0 0 5px light-dark(#fff,#062a28);pointer-events:none}.lb b,.lb i{position:absolute;transform:translate(-50%,-50%);font-style:normal}.lb i{font-size:13px;opacity:.85}
+.far .lb i,.vfar .lb b{display:none}
+#tools{position:absolute;top:12px;right:12px;display:grid;gap:8px;z-index:500;justify-items:end}
+#tools button{box-shadow:0 1px 4px #0004}
+#card{position:absolute;left:12px;bottom:12px;width:min(400px,calc(100% - 24px));max-height:calc(100% - 24px);overflow:hidden auto;overscroll-behavior:contain;background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 4px 18px #0005;z-index:600}
+.grip{height:18px;margin:-10px 40px 0 0;cursor:move;touch-action:none;border-radius:6px}.grip::before{content:"";position:relative;left:20px;display:block;width:44px;height:5px;border-radius:3px;background:var(--dim);margin:0 auto;top:5px}.rs{position:sticky;bottom:0;display:block;width:30px;height:30px;margin:-16px -16px -14px auto;cursor:nwse-resize;touch-action:none;background:linear-gradient(135deg,#0000 58%,var(--dim) 58% 64%,#0000 64% 74%,var(--dim) 74% 80%,#0000 80%);border-radius:0 0 14px 0}#card.mv{user-select:none;-webkit-user-select:none}
+#card h3{margin:0 40px 2px 0;font-size:19px;cursor:move;touch-action:none}#card p{margin:2px 0}#card .x{position:absolute;top:6px;right:6px;width:44px;padding:0;border:0;background:none;font-size:22px}
+#card label:not(.btn){display:block;margin-top:8px;font-size:14px}
+.pics{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;margin:8px 0 4px}.pics figure{margin:0}.pics canvas,.pics img{display:block;width:100%;aspect-ratio:1;border-radius:10px;object-fit:cover;background:var(--line)}.pics img{cursor:zoom-in}.pics.big{grid-template-columns:minmax(0,1fr)}.pics.big figure:first-child{display:none}.pics.big img{aspect-ratio:auto;object-fit:contain;cursor:zoom-out}figcaption{font-size:13px;color:var(--dim);margin-top:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px;cursor:pointer;flex:1 1 auto;font-size:15px;color:inherit;text-decoration:none}.btn input{position:absolute;opacity:0;width:1px;height:1px;min-height:0;padding:0}.btn:focus-within{outline:3px solid #EFB251}#card .chips{margin:8px 0 0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#card .chips>*{padding:2px 6px;text-align:center;line-height:1.2}
+#toast{position:absolute;left:50%;transform:translateX(-50%);top:12px;background:var(--base);color:var(--cream);border-radius:10px;padding:6px 8px 6px 14px;z-index:700;display:flex;align-items:center;gap:10px;font-size:15px;max-width:calc(100% - 24px)}#toast button{background:none;border-color:var(--cream);min-height:36px}
+@media(max-width:760px){body{grid-template:auto minmax(0,1fr) auto/minmax(0,1fr)}header{gap:6px 12px}h1{font-size:16px}header p{font-size:13px}header b{font-size:15px}
+ main{grid-column:1}aside{grid-row:3;border:0;border-top:1px solid var(--line);height:auto;border-radius:14px 14px 0 0}
+ aside.open{height:52vh}aside:not(.open) .pane{display:none}aside:not(.open) nav{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px));border:0}
+ #grab{display:block;border:0;background:none;min-height:26px;height:26px;padding:0;width:100%}#grab::before{content:"";display:block;width:44px;height:5px;border-radius:3px;background:var(--dim);margin:auto}
+ #card{bottom:8px;padding:10px 12px}.rs{margin:-20px -12px -10px auto}.pics canvas,.pics img{aspect-ratio:4/3}}
+#login{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;padding:16px;background:var(--base);overflow:auto}#lform{width:min(360px,100%);background:var(--card);border-radius:16px;padding:22px 20px;display:grid;gap:6px}#lform h2{margin:0 0 6px;font-size:22px}#lform label{font-size:14px;margin-top:6px}#lform button{margin-top:12px}#lmsg{margin:4px 0 0;min-height:1.4em;font-size:14px}#acct{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}#imp{position:fixed;inset:auto 12px 12px;z-index:1500;max-width:420px;margin:auto;background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 4px 18px #0005}#imp p{margin:0 0 10px}</style></head><body>
+<header><h1>Paldea map</h1><p>Stakes <b id="hs">0/32</b></p><p>Coins <b id="hc">0/999</b></p></header>
+<main><div id="map" aria-label="Map of Paldea"></div>
+<div id="tools"><button id="near" class="go">Nearest not found</button><button id="add">Add a pin</button></div>
+<div id="card" hidden></div><div id="toast" role="status" hidden></div></main>
+<aside id="side"><button id="grab" aria-label="Open or close the panel"></button>
+<nav role="tablist"><button data-t="layers" role="tab">Map</button><button data-t="find" role="tab">Find an item</button><button data-t="pins" role="tab">My pins</button></nav>
+<section class="pane" id="p-layers">
+<h2>Gimmighoul coins</h2>
+<div class="coins"><button id="cm" aria-label="One fewer coin">−</button><input id="cn" inputmode="numeric" aria-label="Coins you have"><button id="cp" aria-label="One more coin">+</button></div>
+<div class="bar"><i id="cb"></i></div>
+<p class="note">Type your in-game total to correct it any time. Marking a spot found adds its first-time coins.</p>
+<label class="row"><span>Hide what I've found</span><input type="checkbox" id="hide"></label>
+<div class="chips"><button id="q1">Stakes and coins</button><button id="q2">Show all</button><button id="q3">Hide all</button></div>
+<div id="layers"></div>
+<div class="chips"><button id="again">Start a new roaming round</button></div>
+<p class="note">Roaming Gimmighoul can come back on later in-game days. A new round unticks them and keeps your coin total.</p>
+<p class="note" id="sync">Connecting to your saved progress…</p><div id="acct" hidden><span>Logged in as <b id="who"></b></span><button id="lout">Log out</button></div>
+<p class="note">Locations and item areas from <a href="https://www.serebii.net/pokearth/paldea/" target="_blank" rel="noopener">Serebii.net</a>. The terrain is redrawn from the in-game map. Unofficial fan tool.</p>
+</section>
+<section class="pane" id="p-find" hidden><input id="q" type="search" placeholder="Item, TM, Pokémon or place" aria-label="Search"><div id="res"></div></section>
+<section class="pane" id="p-pins" hidden><p class="note">Press “Add a pin”, then tap the map to record anything you spot.</p><div id="plist"></div></section>
+</aside>
+<div id="login"><form id="lform"><h2>Paldea map</h2><label for="lu">Username</label><input id="lu" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required><label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required><button class="go" id="lgo" disabled>Log in</button><p id="lmsg" role="status"></p></form></div><div id="imp" hidden><p id="impt"></p><button class="go" id="impy">Add them</button> <button id="impn">Not now</button></div>
+<script>{let ok;const p=new Promise(r=>ok=r);window.cloudReady=ok;window.cloudUse=async n=>(await p)[n]}</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="data.js"></script>
+<script>{
+const P=window.PALDEA,$=i=>document.getElementById(i),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+// key: [name, colour, shape, letter, group, on at first]
+const LY={purple:['Purple stakes (Wo-Chien)','#926FEB','stake','','Ominous stakes',1],yellow:['Yellow stakes (Chien-Pao)','#F2C21B','stake','','',1],green:['Green stakes (Ting-Lu)','#52A01A','stake','','',1],blue:['Blue stakes (Chi-Yu)','#2F6FDB','stake','','',1],shrine:['Shrines','#3A1598','gem','','',1],
+chest:['Gimmighoul chests','#CF3D25','box','','Gimmighoul',1],coin:['Roaming Gimmighoul','#EF925F','dot','','',1],
+pc:['Pokémon Centers','#ED5151','dot','P','Getting around',0],fly:['Other fly points','#00958C','dot','F','',0],
+gym:['Gyms and League','#935F0D','box','G','Story',0],titan:['Titans','#98400F','box','T','',0],star:['Team Star bases','#900F0F','box','S','',0],
+tera:['Tera Pokémon','#00C6BB','gem','','Pokémon and raids',0],raid:['Tera Raid dens','#BEA9F3','gem','','',0],legend:['Snacksworth legendaries (DLC)','#643DC7','dot','L','',0],onare:["Billy and O'Nare",'#636363','dot','B','',0],
+pins:['My pins','#C62828','pin','','Yours',1]};
+const STK=['purple','yellow','green','blue'],mk={};P.markers.forEach(([id,k,x,z,n,d,v,h,p])=>mk[id]={id,k,x,z,n,d,v,h,p});
+const ls=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
+// ---- saved state: remote[doc][key], overlaid by pend (writes not yet confirmed) ----
+let remote=ls('pm-remote')||{},pend=ls('pm-pend')||{},ready=false,busy=false,col=null;
+const get=(d,k)=>pend[d]&&k in pend[d]?pend[d][k]:remote[d]?.[k];
+const keys=d=>[...new Set([...Object.keys(remote[d]||{}),...Object.keys(pend[d]||{})])];
+function save(d,o){Object.assign(pend[d]??={},o);ls('pm-pend',pend);refresh();flush()}
+async function flush(){if(!ready||busy)return;busy=true;let wait=0;
+ try{for(let d;d=Object.keys(pend).find(k=>Object.keys(pend[k]).length);){const sent={...pend[d]},ref=col.doc(d);
+  const s=await ref.get();await(s.exists?ref.update({m:sent}):ref.set({m:sent}));
+  Object.assign(remote[d]??={},sent);for(const k in sent)if(pend[d][k]===sent[k])delete pend[d][k];if(!Object.keys(pend[d]).length)delete pend[d];ls('pm-pend',pend);ls('pm-remote',remote)}
+  say('Saved to your account. Log in on your other device to see the same progress.')}
+ catch(e){if(['unavailable','resource_exhausted'].includes(e.code)){wait=1;say('Waiting to sync. Your changes are kept on this device for now.')}else say('Could not sync ('+(e.code||'error')+'). Your changes are kept on this device only.')}
+ busy=false;if(wait)setTimeout(flush,8000)}
+const say=t=>$('sync').textContent=t;
+async function connect(){const[db,user]=await Promise.all([cloudUse('db'),cloudUse('user')]);const uid=await user?.id?.();
+ if(!db||!uid)return say('Sync is not available here. Progress is saved in this browser only.');
+ col=db.collection('data/users/'+uid);let t=setTimeout(()=>say('Still reaching your saved progress. You can keep going; changes will sync later.'),10000);
+ col.onSnapshot(s=>{if(s.metadata.fromCache&&!s.size)return;const r={};s.docs.forEach(d=>r[d.id]={...(d.data().m||{})});
+  if(s.metadata.fromCache)for(const d in r)remote[d]={...remote[d],...r[d]};else{remote=r;ls('pm-remote',remote);clearTimeout(t);if(!ready){ready=true;say('Synced with your account.');flush()}}refresh()},
+  e=>{clearTimeout(t);ready=false;say('Sync stopped. Reopen the page to reconnect; changes are kept on this device.')})}
+const found=m=>!!get(m.k,m.id);
+const spotSum=k=>P.markers.reduce((s,a)=>s+(a[1]===k&&get(k,a[0])?a[6]:0),0);
+const coins=()=>(get('settings','coinAdj')||0)+spotSum('coin')+spotSum('chest');
+const setCoins=n=>save('settings',{coinAdj:Math.max(0,Math.min(99999,n))-spotSum('coin')-spotSum('chest')});
+const pins=()=>keys('pins').map(id=>{const p=get('pins',id);return p&&{id,k:'pins',x:p.x,z:p.z,n:p.n,d:p.t||'',done:p.done}}).filter(Boolean);
+const isDone=m=>m.k==='pins'?!!m.done:found(m);
+// ---- map ----
+const ll=(x,z)=>[-z*.1024,x*.1024];
+const map=L.map('map',{crs:L.CRS.Simple,minZoom:-1.5,maxZoom:5,zoomSnap:.25,zoomDelta:.75,wheelPxPerZoomLevel:110,preferCanvas:true,zoomControl:false,maxBounds:[[-640,-130],[130,640]],attributionControl:false});
+const zc0=L.control.zoom({position:innerWidth>760?'bottomright':'topleft'});zc0._zoomIn=()=>zoomBy(.75);zc0._zoomOut=()=>zoomBy(-.75);zc0.addTo(map);map.keyboard._zoomKeys={};
+addEventListener('resize',()=>{const p=innerWidth>760?'bottomright':'topleft';if(zc0.getPosition()!==p)zc0.setPosition(p)});
+map.createPane('land').style.zIndex=250;const landR=L.canvas({pane:'land',padding:.3}),dotR=L.canvas({padding:.3});
+// Terrain tiles: 2048 px squares, levels 2 to 4. Sharp screens use the next level up.
+const hi=devicePixelRatio>1.3?1:0;
+L.tileLayer('tiles/{z}-{x}-{y}.png',{tileSize:2048>>hi,zoomOffset:hi,minZoom:-2,maxZoom:6,minNativeZoom:2-hi,maxNativeZoom:4-hi,noWrap:true,bounds:[[-512,0],[0,512]],keepBuffer:1}).addTo(map);
+const night=L.rectangle([[-3000,-3000],[3000,3000]],{renderer:landR,interactive:false,stroke:false,fillColor:'#04201f',fillOpacity:.27});
+const paint=()=>{const v=document.documentElement.dataset.theme,d=v?v==='dark':matchMedia('(prefers-color-scheme:dark)').matches;d?night.addTo(map):night.remove()};paint();
+new MutationObserver(paint).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});matchMedia('(prefers-color-scheme:dark)').addEventListener('change',paint);
+const TOWN=/^(Alfornada|Artazon|Zapapico|Cabo Poco|Los Platos|Medali|Cascarrafa|Levincia|Mesagoza|Montenevera|Cortondo|Porto Marinada|Area Zero|Casseroya Lake|Glaseado Mountain|Asado Desert)$/;
+P.areas.forEach(([n,x,z])=>{if(/Base|Academy|Lab|Cavern|Grotto/.test(n))return;L.marker(ll(x,z),{interactive:false,keyboard:false,icon:L.divIcon({className:'lb',iconSize:[0,0],html:TOWN.test(n)?`<b>${esc(n)}</b>`:`<i>${esc(n)}</i>`})}).addTo(map)});
+const zc=()=>{const z=map.getZoom();$('map').classList.toggle('far',z<1.25);$('map').classList.toggle('vfar',z<-.9)};map.on('zoomend',zc);
+function draw(c,s,x,y,r,col,ch,dim,sel){c.save();c.globalAlpha=dim?.38:1;c.beginPath();
+ if(s==='stake'){c.moveTo(x,y+r*1.5);c.lineTo(x-r*.8,y-r*.7);c.lineTo(x-r*.35,y-r*1.4);c.lineTo(x+r*.35,y-r*1.4);c.lineTo(x+r*.8,y-r*.7);c.closePath()}
+ else if(s==='gem'){for(let i=0;i<6;i++){const a=i*Math.PI/3-Math.PI/2;c.lineTo(x+r*1.15*Math.cos(a),y+r*1.15*Math.sin(a))}c.closePath()}
+ else if(s==='box')c.rect(x-r,y-r,2*r,2*r);
+ else if(s==='pin'){c.moveTo(x,y);c.lineTo(x-r*.85,y-r*1.3);c.arc(x,y-r*1.7,r,Math.PI*.82,Math.PI*.18);c.closePath()}
+ else c.arc(x,y,r,0,7);
+ c.fillStyle=col;c.fill();c.lineWidth=sel?4:1.5;c.strokeStyle=sel?'#0c3b38':'#fff';c.stroke();if(sel){c.lineWidth=1.5;c.strokeStyle='#fff';c.stroke()}
+ const cy=s==='pin'?y-r*1.7:y;
+ if(dim){c.globalAlpha=1;c.lineWidth=2.5;c.strokeStyle='#00635D';c.beginPath();c.moveTo(x-r*.6,cy);c.lineTo(x-r*.1,cy+r*.5);c.lineTo(x+r*.7,cy-r*.6);c.stroke()}
+ else if(ch&&r>5.5){c.fillStyle='#fff';c.font='bold '+Math.round(r*1.3)+'px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(ch,x,cy+.5)}c.restore()}
+const Dot=L.CircleMarker.extend({_updatePath(){const R=this._renderer;if(!R._drawing||this._empty())return;const m=this.m,l=LY[m.k];draw(R._ctx,l[2],this._point.x,this._point.y,this._radius,l[1],l[3],isDone(m),sel===m.id)}});
+let on=Object.assign(Object.fromEntries(Object.entries(LY).map(([k,l])=>[k,!!l[5]])),ls('pm-on')||{}),hide=!!ls('pm-hide'),sel=null,adding=false,draft=null,shown=[],tab='layers',mark=null;
+const dots=L.layerGroup().addTo(map),pool={};
+const size=(k,id)=>{const r=(k==='coin'||k==='raid'?6:k==='shrine'?10:8)*Math.min(1.5,Math.max(.62,.8+map.getZoom()*.16));return id&&id===sel?Math.max(r*1.9,15):r};
+const all=()=>[...Object.values(mk),...pins()];
+const rk=m=>m.id===sel?9:({raid:0,coin:1,pc:2,fly:2,chest:4,shrine:5,pins:7}[m.k]??(STK.includes(m.k)?6:3));
+function drawDots(){shown=all().filter(m=>on[m.k]&&(!hide||!isDone(m)||m.id===sel)).sort((a,b)=>rk(a)-rk(b));dots.clearLayers();
+ shown.forEach(m=>{const d=pool[m.id]??=new Dot([0,0],{renderer:dotR,interactive:false});d.m=m;d.setLatLng(ll(m.x,m.z));d.setRadius(size(m.k,m.id));dots.addLayer(d)})}
+map.on('zoomend',()=>shown.forEach(m=>pool[m.id].setRadius(size(m.k,m.id))));
+const byId=id=>mk[id]||pins().find(p=>p.id===id);
+// ---- words for where a spot is ----
+const REF=P.areas.filter(a=>!/Base|Academy|Lab|Sea$/.test(a[0]));
+function where(m){let b,bd=1e9;REF.forEach(a=>{const d=Math.hypot(a[1]-m.x,a[2]-m.z)*(TOWN.test(a[0])?.8:1);if(d<bd){bd=d;b=a}});const dx=m.x-b[1],dz=m.z-b[2],D=Math.hypot(dx,dz);if(D<110)return 'At '+b[0];
+ const w=['east','south-east','south','south-west','west','north-west','north','north-east'][(Math.round(Math.atan2(dz,dx)/(Math.PI/4))+8)%8];return (D<350?'Just '+w:w[0].toUpperCase()+w.slice(1))+' of '+b[0]}
+// ---- card ----
+// ---- pictures on the card: two small maps, or your own photo in place of the close-up ----
+let assets=null;const photo=m=>{const p=get('photos',m.id);return typeof p==='string'&&/^[\w-]+$/.test(p)?p:''};
+const nextName=m=>STK.includes(m.k)?'Next '+m.k+' stake':({chest:'Next chest',coin:'Next roaming spot',shrine:'Next shrine',gym:'Next gym',titan:'Next Titan',star:'Next base',raid:'Next den'}[m.k]||'Next nearest');
+const imgs={},tile=n=>imgs[n]??=new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src='tiles/'+n+'.png'});
+async function inset(id,m,cx,cz,span,lv){const c=$(id);if(!c)return;const w=c.width=Math.round(c.clientWidth*devicePixelRatio)||300,h=c.height=Math.round(c.clientHeight*devicePixelRatio)||300,g=c.getContext('2d');
+ const px=512*2**lv/5000,k=Math.min(w,h)/(span*px),X=cx*px-w/k/2,Y=cz*px-h/k/2,n=2**(lv-2);g.fillStyle='#62B4B8';g.fillRect(0,0,w,h);
+ for(let ty=Math.max(0,Y/2048|0);ty<n&&ty*2048<Y+h/k;ty++)for(let tx=Math.max(0,X/2048|0);tx<n&&tx*2048<X+w/k;tx++)try{const i=await tile(lv+'-'+tx+'-'+ty);g.drawImage(i,(tx*2048-X)*k,(ty*2048-Y)*k,2048*k+1,2048*k+1)}catch(e){}
+ const l=LY[m.k],d=devicePixelRatio,sx=(m.x*px-X)*k,sy=(m.z*px-Y)*k;g.beginPath();g.arc(sx,sy,15*d,0,7);g.lineWidth=4*d;g.strokeStyle='#fff';g.stroke();g.lineWidth=2*d;g.strokeStyle='#C62828';g.stroke();draw(g,l[2],sx,sy,6*d,l[1],'',false,false)}
+// ---- the card can be dragged by its top edge and resized from its corner ----
+const GRIP='<div class="grip" tabindex="0" role="button" aria-label="Move this panel. Drag it, or use the arrow keys. Double-click to reset."></div>',RS='<i class="rs" title="Drag to resize"></i>';
+let box=ls('pm-box')||{};
+function fit(){const c=$('card').style,e=$('card'),M=e.parentElement,W=M.clientWidth,H=M.clientHeight;if(!W||!H)return;const b=box.w?Math.min(Math.max(box.w,240),W-16):0;c.width=b?b+'px':'';
+ if(box.l===undefined){c.left=c.bottom='';return}c.left=Math.max(8,Math.min(box.l,W-e.offsetWidth-8))+'px';c.bottom=Math.max(8,Math.min(box.b,H-e.offsetHeight-8))+'px'}
+const pos=()=>{const c=$('card').getBoundingClientRect(),M=$('card').parentElement.getBoundingClientRect();return{l:c.left-M.left,b:M.bottom-c.bottom,t:c.top-M.top,w:c.width,h:c.height}};
+{const e=$('card');let d=null;
+ e.addEventListener('pointerdown',v=>{const r=v.target.matches('.rs');if(!r&&!v.target.matches('.grip,h3')||v.button)return;v.preventDefault();d={r,x:v.clientX,y:v.clientY,...pos()};e.classList.add('mv');try{e.setPointerCapture(v.pointerId)}catch(_){}});
+ e.addEventListener('pointermove',v=>{if(!d)return;const dx=v.clientX-d.x,dy=v.clientY-d.y,H=e.parentElement.clientHeight;
+  if(d.r){box={l:d.l,b:0,w:d.w+(Math.abs(dx)>Math.abs(dy)?dx:dy)};e.style.width=Math.min(Math.max(box.w,240),e.parentElement.clientWidth-d.l-8)+'px';box.w=e.offsetWidth;box.b=H-d.t-e.offsetHeight}else box={...box,l:d.l+dx,b:d.b-dy};fit()});
+ const end=()=>{if(!d)return;const r=d.r;d=null;e.classList.remove('mv');const p=pos();box={...box,l:p.l,b:p.b};ls('pm-box',box);const m=sel&&byId(sel);if(r&&m&&!draft)insets(m)};
+ e.addEventListener('pointerup',end);e.addEventListener('pointercancel',end);
+ e.addEventListener('dblclick',v=>{if(!v.target.matches('.grip,h3'))return;box={};ls('pm-box',box);fit();const m=sel&&byId(sel);if(m&&!draft)insets(m)});
+ e.addEventListener('keydown',v=>{const k={ArrowLeft:[-20,0],ArrowRight:[20,0],ArrowUp:[0,20],ArrowDown:[0,-20]}[v.key];if(!k||!v.target.matches('.grip'))return;v.preventDefault();const p=pos();box={...box,l:p.l+k[0],b:p.b+k[1]};fit();ls('pm-box',box)})}
+// ---- where on screen a chosen spot should sit so the card never hides it ----
+function spot(){const S=map.getSize(),c=pos(),mid=L.point(S.x/2,S.y/2);if($('card').hidden)return mid;const g=36;if(mid.x<c.l-g||mid.x>c.l+c.w+g||mid.y<c.t-g||mid.y>c.t+c.h+g)return mid;
+ const f=[[c.t*S.x,S.x/2,c.t/2],[(S.y-c.t-c.h)*S.x,S.x/2,(S.y+c.t+c.h)/2],[c.l*S.y,c.l/2,S.y/2],[(S.x-c.l-c.w)*S.y,(S.x+c.l+c.w)/2,S.y/2]].sort((a,b)=>b[0]-a[0])[0];return L.point(f[1],f[2])}
+const calm=()=>matchMedia('(prefers-reduced-motion:reduce)').matches;
+let zt=null;map.on('moveend',()=>{if(!map._animatingZoom)zt=null});
+function settle(){if(map._animatingZoom)map._onZoomTransitionEnd()}
+function go(m,z,p=spot(),glide=false){move(map.unproject(map.project(ll(m.x,m.z),z).subtract(p).add(map.getSize().divideBy(2)),z),z,glide)}
+// starts at once, so a quick second press or Next always wins over a zoom still in progress
+function move(c,z,glide){settle();zt=z;if(glide&&!calm()&&map._zoomAnimated&&z!==map.getZoom())map._moveStart(true,false)._animateZoom(c,z,true);else map.setView(c,z,{animate:false})}
+const EDGE=map.options.maxBounds;function edges(){const w=sel?null:EDGE;if(map.options.maxBounds!==w)map.setMaxBounds(w)}
+// where the chosen icon is now, or null if it is off screen or behind the card
+function seen(m){const p=map.latLngToContainerPoint(ll(m.x,m.z)),S=map.getSize(),c=pos();return p.x<12||p.y<12||p.x>S.x-12||p.y>S.y-12||!$('card').hidden&&p.x>c.l-8&&p.x<c.l+c.w+8&&p.y>c.t-8&&p.y<c.t+c.h+8?null:p}
+function zoomBy(n){const from=zt??map.getZoom();settle();const m=sel&&!draft&&byId(sel),z=Math.max(map.getMinZoom(),Math.min(map.getMaxZoom(),from+n));if(z===map.getZoom()&&zt===null)return;if(!m)return move(map.getCenter(),z,true);const p=seen(m);go(m,z,p||spot(),!!p)}
+function insets(m){inset('iw',m,2450,2720,4700,2);inset('ic',m,m.x,m.z,420,4);const i=$('ph');if(i)assets?.url(i.dataset.ph).then(u=>i.src=u).catch(()=>i.alt='This photo could not be loaded');if(i)i.onclick=()=>i.closest('.pics').classList.toggle('big')}
+async function addPhoto(file){const m=sel&&byId(sel);if(!m||!assets||!file||!file.type.startsWith('image/'))return;toast('Saving photo…');
+ try{const b=await createImageBitmap(file),k=Math.min(1,1400/Math.max(b.width,b.height)),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;c.getContext('2d').drawImage(b,0,0,c.width,c.height);
+  const r=await assets.upload(await new Promise(ok=>c.toBlob(ok,'image/jpeg',.85)));save('photos',{[m.id]:r.id});toast('Photo added to '+m.n+'.')}catch(e){toast('That photo could not be saved'+(e?.message?': '+e.message:'.'))}}
+$('card').addEventListener('change',e=>{if(e.target.id==='pf')addPhoto(e.target.files[0])});
+document.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(f=>f.type.startsWith('image/'));if(f&&sel&&!draft){e.preventDefault();addPhoto(f)}});
+$('card').addEventListener('dragover',e=>e.preventDefault());$('card').addEventListener('drop',e=>{e.preventDefault();addPhoto(e.dataTransfer.files[0])});
+window.cloudUse('assets').then(a=>{assets=a;if(a&&sel&&!draft)card()}).catch(()=>{});
+function card(){const c=$('card');if(draft){if(c.dataset.f)return;c.dataset.f=1;c.hidden=false;c.innerHTML=`${GRIP}<h3>${draft.id?'Edit pin':'New pin'}</h3><label for="pn">What is here?</label><input id="pn" maxlength="60" list="names" placeholder="Rare Candy" autocomplete="off"><label for="pt">Note (optional)</label><input id="pt" maxlength="200" placeholder="Behind the waterfall"><div class="chips"><button class="go" data-a="savepin">Save pin</button><button data-a="cancel">Cancel</button></div><datalist id="names">${P.items.map(i=>`<option value="${esc(i[0])}">`).join('')}</datalist>${RS}`;fit();$('pn').value=draft.n||'';$('pt').value=draft.t||'';if(!draft.quiet)$('pn').focus();return}
+ delete c.dataset.f;const m=sel&&byId(sel);if(!m){c.hidden=true;return}const f=isDone(m),a=[],ph=photo(m);
+ if(m.v)a.push(m.v+(m.v>1?' coins':' coin')+' the first time');if(m.h)a.push('elevation '+m.h+(m.h>300?' (high up)':''));
+ c.hidden=false;c.innerHTML=`${GRIP}<button class="x" data-a="close" aria-label="Close">×</button><h3>${esc(m.n)}</h3>${m.d?`<p>${esc(m.d)}</p>`:''}<p>${esc(where(m))}</p>${a.length?`<p><small>${a.join(', ')}</small></p>`:''}<div class="pics"><figure><canvas id="iw" role="img" aria-label="Where it is in Paldea"></canvas><figcaption>In Paldea</figcaption></figure><figure>${ph?`<img id="ph" data-ph="${ph}" alt="Your photo of this spot">`:'<canvas id="ic" role="img" aria-label="Close-up of the spot"></canvas>'}<figcaption>${ph?'Your photo':'Close-up'}</figcaption></figure></div><div class="chips"><button class="${f?'':'go'}" data-a="mark">${f?'Mark as not found':({gym:1,star:1,titan:1}[m.k]?'Mark as beaten':{pc:1,fly:1}[m.k]?'Mark as visited':'Mark as found')}</button>${m.k==='pins'?'<button data-a="edit">Edit</button><button data-a="del">Delete</button>':`<button data-a="next">${nextName(m)}</button>`}</div>${m.p||assets?`<div class="chips">${m.p?`<a class="btn" href="https://www.serebii.net/scarletviolet/stakes/${m.p}.jpg" target="paldea-photo">Open Serebii photo</a>`:''}${assets?(ph?'<button data-a="unphoto">Remove photo</button>':'<label class="btn">Add photo<input type="file" id="pf" accept="image/*"></label>'):''}</div>`:''}${RS}`;fit();insets(m)}
+function pick(id,move){draft=null;delete $('card').dataset.f;sel=id;const m=byId(id);if(m&&!on[m.k]){on[m.k]=true;ls('pm-on',on)}refresh();if(m&&move){if(innerWidth<=760)open(false);map.invalidateSize({pan:false});fit();go(m,Math.max(map.getZoom(),2.5))}}
+function setDone(m,v){if(m.k==='pins')save('pins',{[m.id]:{...get('pins',m.id),done:v?1:0}});else save(m.k,{[m.id]:v?1:0})}
+let tour=new Set();
+function next(m){tour.add(m.id);const left=all().filter(o=>o.k===m.k&&o.id!==m.id&&!isDone(o));if(!left.length)return toast(isDone(m)?'You have found every one of these.':'This is the last one of these left.');
+ let c=left.filter(o=>!tour.has(o.id));if(!c.length){tour=new Set([m.id]);c=left}const d=o=>Math.hypot(o.x-m.x,o.z-m.z);pick(c.reduce((a,b)=>d(b)<d(a)?b:a).id,true)}
+function nearest(x,z,skip){tour=new Set();let b=null,bd=1e9;all().forEach(m=>{if(!on[m.k]||isDone(m)||m.id===skip)return;const d=Math.hypot(m.x-x,m.z-z);if(d<bd){bd=d;b=m}});b?pick(b.id,true):toast('Nothing left to find in the layers you have on.')}
+let tt;function toast(t,undo){const e=$('toast');e.textContent=t;if(undo){const b=document.createElement('button');b.textContent='Undo';b.onclick=()=>{e.hidden=true;undo()};e.append(b)}e.hidden=false;clearTimeout(tt);tt=setTimeout(()=>e.hidden=true,6000)}
+$('card').addEventListener('click',e=>{const a=e.target.dataset?.a;if(!a)return;const m=sel&&byId(sel);
+ if(a==='close'){sel=null;refresh()}
+ if(a==='mark'){const v=!isDone(m);setDone(m,v);if(v)toast(m.n+' marked'+(m.v?', +'+m.v+(m.v>1?' coins':' coin'):''),()=>setDone(byId(m.id)||m,false))}
+ if(a==='next')next(m);
+ if(a==='unphoto'){const p=photo(m);save('photos',{[m.id]:0});assets.delete(p).catch(()=>{});toast('Photo removed.')}
+ if(a==='cancel'){draft=null;refresh()}
+ if(a==='edit'){draft={...get('pins',m.id),id:m.id};refresh()}
+ if(a==='del'){const old=get('pins',m.id);sel=null;save('pins',{[m.id]:0});toast('Pin deleted',()=>save('pins',{[m.id]:old}))}
+ if(a==='savepin'){const n=$('pn').value.trim();if(!n)return $('pn').focus();const id=draft.id||'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),o={n,t:$('pt').value.trim(),x:draft.x,z:draft.z,done:draft.done||0};draft=null;sel=id;on.pins=true;save('pins',{[id]:o})}});
+$('card').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.matches('input'))$('card').querySelector('[data-a=savepin]').click()});
+const addMode=v=>{adding=v;document.body.classList.toggle('adding',v);$('add').textContent=v?'Cancel pin':'Add a pin';if(v){toast('Tap the map where it is.');if(innerWidth<=760)open(false)}};
+$('add').onclick=()=>addMode(!adding);$('near').onclick=()=>{const c=map.getCenter();nearest(c.lng/.1024,-c.lat/.1024,sel)};
+const place=e=>{addMode(false);$('toast').hidden=true;sel=null;delete $('card').dataset.f;draft={x:Math.round(e.latlng.lng/.1024),z:Math.round(-e.latlng.lat/.1024)};refresh()};
+map.on('contextmenu',place);
+{const w=map.scrollWheelZoom,o=w._performZoom;w._performZoom=function(){const m=sel&&!draft&&byId(sel),p=m&&seen(m);if(p)this._lastMousePos=p;o.call(this)}}
+addEventListener('keydown',e=>{if(e.target.matches?.('input,textarea')||e.ctrlKey||e.metaKey)return;if(e.key==='+'||e.key==='=')zoomBy(.75);if(e.key==='-')zoomBy(-.75)});
+map.on('click',e=>{if(adding)return place(e);if(draft)return;let b=null,bd=24;shown.forEach(m=>{const p=map.latLngToContainerPoint(ll(m.x,m.z)),d=Math.hypot(p.x-e.containerPoint.x,p.y-(m.k==='pins'?size('pins')*1.4:0)-e.containerPoint.y);if(d<bd){bd=d;b=m}});tour=new Set();b?pick(b.id):(sel=null,refresh())});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if(adding)addMode(false);draft=null;sel=null;refresh()}});
+// ---- side panel ----
+const ico=k=>{const l=LY[k],s={stake:'M12 22 5.500 8 9 2h6l3.500 6z',gem:'M12 2l9 5v10l-9 5-9-5V7z',box:'M4 4h16v16H4z',dot:'M12 3a9 9 0 1 0 .01 0z',pin:'M12 22 6 13a7 7 0 1 1 12 0z'}[l[2]];return `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${s}" fill="${l[1]}"/>${l[3]?`<text x="12" y="16.500" text-anchor="middle" font-size="13" font-weight="700" fill="#fff">${l[3]}</text>`:''}</svg>`};
+$('layers').innerHTML=Object.entries(LY).map(([k,l])=>(l[4]?`<h2>${l[4]}</h2>`:'')+`<label class="row">${ico(k)}<span>${l[0]}</span><em id="n-${k}"></em><input type="checkbox" id="l-${k}" data-k="${k}"></label>`).join('');
+const tot={};P.markers.forEach(m=>tot[m[1]]=(tot[m[1]]||0)+1);
+$('layers').addEventListener('change',e=>{on[e.target.dataset.k]=e.target.checked;ls('pm-on',on);refresh()});
+$('hide').onchange=e=>{hide=e.target.checked;ls('pm-hide',hide);refresh()};
+const preset=f=>{for(const k in LY)on[k]=!!f(k);ls('pm-on',on);refresh()};$('q1').onclick=()=>preset(k=>LY[k][5]);$('q2').onclick=()=>preset(()=>1);$('q3').onclick=()=>preset(()=>0);
+$('cm').onclick=()=>setCoins(coins()-1);$('cp').onclick=()=>setCoins(coins()+1);
+$('cn').onchange=e=>{const n=parseInt(e.target.value.replace(/\D/g,''),10);if(!isNaN(n))setCoins(n);else refresh();e.target.blur()};
+$('again').onclick=()=>{const ids=P.markers.filter(m=>m[1]==='coin'&&get('coin',m[0])).map(m=>m[0]);if(!ids.length)return toast('No roaming spots are ticked yet.');const s=spotSum('coin'),a=get('settings','coinAdj')||0;
+ save('settings',{coinAdj:a+s});save('coin',Object.fromEntries(ids.map(i=>[i,0])));toast(ids.length+' roaming spots unticked',()=>{save('settings',{coinAdj:(get('settings','coinAdj')||0)-s});save('coin',Object.fromEntries(ids.map(i=>[i,1])))})};
+function open(v){$('side').classList.toggle('open',v);setTimeout(()=>map.invalidateSize({pan:false}),0)}
+$('grab').onclick=()=>open(!$('side').classList.contains('open'));
+function setTab(t){tab=t;document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));for(const k of['layers','find','pins'])$('p-'+k).hidden=k!==t}
+document.querySelector('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;const was=tab===t&&$('side').classList.contains('open');setTab(t);open(innerWidth>760||!was)};
+// ---- search ----
+let item=null;const ik=(n,a)=>n+'|'+a;
+function results(){const q=$('q').value.trim().toLowerCase(),R=$('res');
+ if(item!==null){const[n,as]=P.items[item];R.innerHTML=`<div class="chips"><button data-back>Back to results</button></div><h2>${esc(n)}</h2><p class="note">Areas where it can be found, bought or received. Open the source for the exact spot, then add a pin here to record it.</p>`+as.map(a=>{const A=P.areas[a];return `<div class="row"><input type="checkbox" data-i="${esc(ik(n,A[0]))}" aria-label="Got it in ${esc(A[0])}" ${get('items',ik(n,A[0]))?'checked':''}><span data-area="${a}">${esc(A[0])}</span><a href="https://www.serebii.net${esc(A[3])}" target="_blank" rel="noopener">Exact spot</a></div>`}).join('');return}
+ if(q.length<2){R.innerHTML=`<p class="note">Search ${P.items.length} items and TMs by area, plus Tera Pokémon, gyms, legendaries and towns.</p><div class="chips">${['Rare Candy','Ability Capsule','Bottle Cap','Thunder Stone','Leftovers'].filter(n=>P.items.some(i=>i[0]===n)).map(n=>`<button data-q="${n}">${n}</button>`).join('')}</div>`;return}
+ const rank=n=>n.toLowerCase().startsWith(q)?0:1,h=[];
+ P.items.forEach(([n,a],i)=>n.toLowerCase().includes(q)&&h.push([rank(n),n,a.length+(a.length>1?' areas':' area'),`data-item="${i}"`]));
+ P.areas.forEach(([n],i)=>n.toLowerCase().includes(q)&&h.push([rank(n),n,'Place',`data-area="${i}"`]));
+ all().forEach(m=>!['coin','raid','pc','fly','chest'].includes(m.k)&&(m.n+' '+m.d).toLowerCase().includes(q)&&h.push([rank(m.n),m.n,(m.d?m.d+'. ':'')+where(m)+(isDone(m)?'. Found':''),`data-m="${esc(m.id)}"`]));
+ h.sort((a,b)=>a[0]-b[0]||a[1].localeCompare(b[1]));R.innerHTML=h.slice(0,60).map(r=>`<button class="hit" ${r[3]}>${esc(r[1])}<small>${esc(r[2])}</small></button>`).join('')||'<p class="note">Nothing matches that. Try a shorter word.</p>'}
+$('q').oninput=()=>{item=null;results()};
+function ring(i){const a=P.areas[i];mark?.remove();mark=L.circle(ll(a[1],a[2]),{radius:28,color:'#C62828',weight:3,fillOpacity:.08,interactive:false,renderer:dotR}).addTo(map);if(innerWidth<=760)open(false);map.setView(ll(a[1],a[2]),2)}
+$('res').addEventListener('click',e=>{const t=e.target.closest('[data-item],[data-area],[data-m],[data-q],[data-back]');if(!t)return;const d=t.dataset;if(d.item){item=+d.item;results()}else if(d.area)ring(+d.area);else if(d.m)pick(d.m,true);else if(d.q){$('q').value=d.q;results()}else{item=null;results()}});
+$('res').addEventListener('change',e=>{if(e.target.dataset.i)save('items',{[e.target.dataset.i]:e.target.checked?1:0})});
+$('plist').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)pick(b.dataset.m,true)});
+// ---- refresh everything that shows saved state ----
+function refresh(){edges();drawDots();card();const n={};P.markers.forEach(m=>{if(get(m[1],m[0]))n[m[1]]=(n[m[1]]||0)+1});const ps=pins();
+ for(const k in LY){const t=k==='pins'?ps.length:tot[k],f=k==='pins'?ps.filter(p=>p.done).length:n[k]||0,e=$('n-'+k);e.textContent=f+'/'+t;e.className=t&&f===t?'done':'';$('l-'+k).checked=on[k]}
+ const c=coins();$('hs').textContent=STK.reduce((s,k)=>s+(n[k]||0),0)+'/32';$('hc').textContent=c+'/999';if(document.activeElement!==$('cn'))$('cn').value=c;$('cb').style.width=Math.min(100,c/9.99)+'%';$('hide').checked=hide;
+ $('plist').innerHTML=ps.map(p=>`<button class="hit" data-m="${esc(p.id)}">${esc(p.n)}${p.done?' (found)':''}<small>${esc((p.d?p.d+'. ':'')+where(p))}</small></button>`).join('')||'<p class="note">No pins yet.</p>';
+ $('res').querySelectorAll('[data-i]').forEach(i=>i.checked=!!get('items',i.dataset.i))}
+// ---- start ----
+function start(s={}){setTab(s.tab||'layers');open(s.open??innerWidth>760);map.invalidateSize({pan:false});
+ if(s.c)map.setView(s.c,s.z);else map.fitBounds([[-497,8],[-56,494]],{padding:[4,4]});if(s.q)$('q').value=s.q;item=s.item??null;sel=s.sel??null;draft=s.draft?{...s.draft,quiet:1}:null;results();zc();refresh();connect().catch(()=>say('Sync is not available here. Progress is saved in this browser only.'))}
+start();
+addEventListener('resize',()=>{map.invalidateSize({pan:false});fit()});
+}</script><script type="module" src="cloud.js"></script></body></html>
